@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bio-Evolution: Yaşam Ağacı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { background-color: #050505; color: #f8fafc; font-family: 'Inter', sans-serif; overflow: hidden; }
+        .element-node { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; border: 1px solid rgba(255,255,255,0.05); }
+        .element-node:hover { transform: scale(1.05); filter: brightness(1.2); }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+        @keyframes hint-glow { 0%, 100% { border-color: transparent; } 50% { border-color: #fbbf24; box-shadow: 0 0 15px #fbbf24; } }
+        .is-hint { animation: hint-glow 1.5s infinite; border-radius: 1rem; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- BİYOLOJİK ELEMENT HAVUZU ---
+        const ELEMENTS = {
+            SU: { name: "Su", icon: "💧", cat: "Temel", col: "bg-blue-600" },
+            ISI: { name: "Isı", icon: "🔥", cat: "Temel", col: "bg-orange-600" },
+            TOPRAK: { name: "Toprak", icon: "🌱", cat: "Temel", col: "bg-emerald-950" },
+            HAVA: { name: "Hava", icon: "☁️", cat: "Temel", col: "bg-sky-400 text-black" },
+            
+            ENERJI: { name: "Enerji", icon: "⚡", cat: "Doğa", col: "bg-yellow-400 text-black" },
+            AMINO_ASIT: { name: "Amino Asit", icon: "🧪", cat: "Kimya", col: "bg-indigo-400 text-black" },
+            PROTEIN: { name: "Protein", icon: "🥚", cat: "Kimya", col: "bg-amber-100 text-black" },
+            DNA: { name: "DNA", icon: "🧬", cat: "Kimya", col: "bg-fuchsia-500" },
+            
+            BAKTERI: { name: "Prokaryot", icon: "🧫", cat: "Hücre", col: "bg-lime-600" },
+            OKARYOT: { name: "Ökaryot", icon: "🔬", cat: "Hücre", col: "bg-teal-500 text-black" },
+            FUNGUS: { name: "Mantar", icon: "🍄", cat: "Alem", col: "bg-stone-700" },
+            PLANTAE: { name: "Bitki", icon: "🌿", cat: "Alem", col: "bg-green-600" },
+            ANIMALIA: { name: "Hayvan", icon: "🐾", cat: "Alem", col: "bg-orange-800" },
+            
+            SUNGERSILER: { name: "Süngerler", icon: "🧽", cat: "Omurgasız", col: "bg-yellow-300 text-black" },
+            SOLENTERLER: { name: "Sölenterler", icon: "🎐", cat: "Omurgasız", col: "bg-blue-300 text-black" },
+            EKLEMBACAKLI: { name: "Eklem Bacaklı", icon: "🦂", cat: "Omurgasız", col: "bg-amber-900" },
+            BALIK: { name: "Balık", icon: "🐟", cat: "Omurgalı", col: "bg-cyan-600" },
+            AMFIBI: { name: "Amfibi", icon: "🐸", cat: "Omurgalı", col: "bg-lime-700" },
+            SURUNGEN: { name: "Sürüngen", icon: "🦎", cat: "Omurgalı", col: "bg-emerald-800" },
+            KUS: { name: "Kuş", icon: "🐦", cat: "Omurgalı", col: "bg-sky-200 text-black" },
+            MEMELI: { name: "Memeli", icon: "🦌", cat: "Omurgalı", col: "bg-orange-500" },
+            PRIMAT: { name: "Primat", icon: "🐒", cat: "Memeli", col: "bg-yellow-950" },
+            HOMO_SAPIENS: { name: "İnsan", icon: "🧍", cat: "Zeka", col: "bg-orange-100 text-black" },
+            
+            YASAM_AGACI: { name: "YAŞAM AĞACI", icon: "🌳✨", cat: "Zirve", col: "bg-black border-2 border-white shadow-2xl" }
+        };
+
+        const RECIPES = {
+            "SU+ISI": "ENERJI", "TOPRAK+SU": "AMINO_ASIT", "AMINO_ASIT+ISI": "PROTEIN", "PROTEIN+ENERJI": "DNA",
+            "DNA+SU": "BAKTERI", "BAKTERI+ISI": "OKARYOT", "OKARYOT+TOPRAK": "FUNGUS", "OKARYOT+SU": "PLANTAE",
+            "OKARYOT+ENERJI": "ANIMALIA", "ANIMALIA+SU": "SUNGERSİLER", "SUNGERSİLER+ISI": "SOLENTERLER",
+            "SOLENTERLER+TOPRAK": "EKLEMBACAKLI", "ANIMALIA+TOPRAK": "BALIK", "BALIK+HAVA": "AMFIBI",
+            "AMFIBI+ISI": "SURUNGEN", "SURUNGEN+HAVA": "KUS", "SURUNGEN+TOPRAK": "MEMELI",
+            "MEMELI+ISI": "PRIMAT", "PRIMAT+ENERJI": "HOMO_SAPIENS", "HOMO_SAPIENS+PLANTAE": "YASAM_AGACI"
+        };
+
+        function App() {
+            const [unlocked, setUnlocked] = useState(() => {
+                const saved = localStorage.getItem('bio_evo_pure');
+                return saved ? JSON.parse(saved) : ["SU", "ISI", "TOPRAK", "HAVA"];
+            });
+            const [selected, setSelected] = useState(null);
+            const [log, setLog] = useState(["Biyolojik evrim başladı. Amacınız Yaşam Ağacı'nı tamamlamak."]);
+            const [hint, setHint] = useState(null);
+            const [isFinished, setIsFinished] = useState(false);
+
+            useEffect(() => {
+                localStorage.setItem('bio_evo_pure', JSON.stringify(unlocked));
+                if (unlocked.includes("YASAM_AGACI")) setIsFinished(true);
+            }, [unlocked]);
+
+            const getHint = () => {
+                const possible = Object.entries(RECIPES).find(([pair, res]) => {
+                    const comps = pair.split("+");
+                    return comps.every(c => unlocked.includes(c)) && !unlocked.includes(res);
+                });
+                if (possible) {
+                    const comps = possible[0].split("+");
+                    setHint(comps);
+                    setLog(prev => [`💡 İPUCU: ${ELEMENTS[comps[0]].name} + ${ELEMENTS[comps[1]].name} birleşebilir.`, ...prev.slice(0, 3)]);
+                }
+            };
+
+            const handleCombine = (id) => {
+                if (isFinished) return;
+                if (!selected) { setSelected(id); setHint(null); }
+                else if (selected === id) { setSelected(null); }
+                else {
+                    const pair = [selected, id].sort().join("+");
+                    const res = RECIPES[pair];
+                    if (res) {
+                        if (!unlocked.includes(res)) {
+                            setUnlocked(prev => [...prev, res]);
+                            setLog(prev => [`✨ KEŞİF: ${ELEMENTS[res].name} başarıyla evrildi!`, ...prev.slice(0, 3)]);
+                        }
+                    } else { setLog(prev => ["Bu kombinasyon biyolojik olarak uyumsuz.", ...prev.slice(0, 3)]); }
+                    setSelected(null);
+                }
+            };
+
+            if (isFinished) {
+                return (
+                    <div className="flex flex-col items-center justify-center h-screen bg-slate-950 p-6 text-center">
+                        <div className="text-8xl mb-6">🌳✨</div>
+                        <h1 className="text-4xl font-black text-white mb-4 uppercase tracking-tighter">EVRİM TAMAMLANDI</h1>
+                        <p className="text-slate-400 max-w-md mb-8">İlkel dünyadan modern biyosfere uzanan Yaşam Ağacı'nı başarıyla kurdunuz. Tüm türler dengede.</p>
+                        <button onClick={() => { localStorage.removeItem('bio_evo_pure'); window.location.reload(); }} className="bg-white text-black px-8 py-3 rounded-full font-bold hover:bg-slate-200 transition-colors">YENİDEN BAŞLA</button>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="flex flex-col h-screen max-w-5xl mx-auto bg-slate-950 border-x border-white/5 shadow-2xl">
+                    <header className="p-6 border-b border-white/5 flex justify-between items-center">
+                        <div>
+                            <h1 className="text-xl font-black text-white tracking-widest uppercase">BIO-EVOLUTION</h1>
+                            <p className="text-[10px] text-slate-500 font-bold uppercase">Tür Sayısı: {unlocked.length} / {Object.keys(ELEMENTS).length}</p>
+                        </div>
+                        <button onClick={getHint} className="bg-amber-500/10 hover:bg-amber-500 text-amber-500 px-6 py-2 rounded-full text-xs font-black border border-amber-500/40 transition-all">İPUCU AL</button>
+                    </header>
+
+                    <div className="h-28 bg-white/5 p-4 text-center flex flex-col justify-center border-b border-white/5">
+                        {log.map((m, i) => <p key={i} className={`text-xs font-bold ${i === 0 ? 'text-amber-400 scale-105' : 'text-slate-700 opacity-60'}`}>{m}</p>)}
+                    </div>
+
+                    <main className="flex-1 overflow-y-auto p-6 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4 content-start custom-scroll">
+                        {unlocked.map(id => (
+                            <div key={id} onClick={() => handleCombine(id)} className={`element-node p-4 rounded-3xl flex flex-col items-center justify-center text-center shadow-lg ${ELEMENTS[id].col} ${selected === id ? 'ring-4 ring-white scale-110' : ''} ${hint?.includes(id) ? 'is-hint' : ''}`}>
+                                <span className="text-4xl mb-2">{ELEMENTS[id].icon}</span>
+                                <span className="text-[10px] font-black uppercase tracking-tighter leading-none">{ELEMENTS[id].name}</span>
+                            </div>
+                        ))}
+                    </main>
+
+                    <footer className="p-4 bg-black/60 border-t border-white/10">
+                        <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                            <div className="h-full bg-amber-500 transition-all duration-1000 shadow-[0_0_15px_rgba(251,191,36,0.4)]" style={{ width: `${(unlocked.length / Object.keys(ELEMENTS).length) * 100}%` }} />
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
